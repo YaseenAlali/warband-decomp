@@ -46,7 +46,7 @@ namespace Decomp.Core
             if (dwAnimFlagsLength != 0)
             {
                 dwAnimFlagsLength >>= 24;
-                dwFlag ^= 0xFF000000;
+                dwFlag &= 0x00FFFFFF;
                 sbFlag.AppendFormat(CultureInfo.GetCultureInfo(1033), "acf_anim_length({0})", dwAnimFlagsLength);
             }
 
@@ -129,6 +129,9 @@ namespace Decomp.Core
                 sbFlag.Append(strAnimSequenceFlags[f]);
             }
 
+            DWORD dwUnknown = dwFlag & 0xFFFFFF00;
+            foreach (var known in dwAnimSequenceFlags) dwUnknown &= ~known;
+            if (dwUnknown != 0) sbFlag.Append($"{(sbFlag.Length != 0 ? "|" : "")}0x{dwUnknown:X8}"); // keep unknown bits
             if (sbFlag.Length == 0) sbFlag.Append('0');
 
             return sbFlag.ToString();
@@ -138,18 +141,18 @@ namespace Decomp.Core
 
         public static string UnPack2f(DWORD dwPack)
         {
-            float d1 = DecompileByte((byte)((dwPack & 0xFF00) >> 8)),
-                  d2 = DecompileByte((byte)(dwPack & 0xFF));
+            float d2 = DecompileByte((byte)((dwPack & 0xFF00) >> 8)),
+                  d1 = DecompileByte((byte)(dwPack & 0xFF));
             return
                 $"pack2f({d1.ToString(CultureInfo.GetCultureInfo("en-US"))}, {d2.ToString(CultureInfo.GetCultureInfo("en-US"))})";
         }
 
         public static string UnPack4f(DWORD dwPack)
         {
-            float d1 = DecompileByte((byte)((dwPack & 0xFF000000) >> 24)),
-                  d2 = DecompileByte((byte)((dwPack & 0xFF0000) >> 16)),
-                  d3 = DecompileByte((byte)((dwPack & 0xFF00) >> 8)),
-                  d4 = DecompileByte((byte)(dwPack & 0xFF));
+            float d4 = DecompileByte((byte)((dwPack & 0xFF000000) >> 24)),
+                  d3 = DecompileByte((byte)((dwPack & 0xFF0000) >> 16)),
+                  d2 = DecompileByte((byte)((dwPack & 0xFF00) >> 8)),
+                  d1 = DecompileByte((byte)(dwPack & 0xFF));
             return
                 $"pack4f({d1.ToString(CultureInfo.GetCultureInfo("en-US"))}, {d2.ToString(CultureInfo.GetCultureInfo("en-US"))}, {d3.ToString(CultureInfo.GetCultureInfo("en-US"))}, {d4.ToString(CultureInfo.GetCultureInfo("en-US"))})";
         }

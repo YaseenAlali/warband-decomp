@@ -33,9 +33,9 @@ namespace Decomp.Core
             var sbFlag = new StringBuilder(256);
             string[] strMusicFlags = { "mtf_looping", "mtf_start_immediately", "mtf_persist_until_finished", "mtf_sit_tavern", "mtf_sit_fight", "mtf_sit_multiplayer_fight",
 			"mtf_sit_ambushed", "mtf_sit_town", "mtf_sit_town_infiltrate", "mtf_sit_killed", "mtf_sit_travel", "mtf_sit_arena", "mtf_sit_siege", "mtf_sit_night",
-			"mtf_sit_day", "mtf_sit_encounter_hostile", "mtf_sit_main_title", "mtf_sit_victorious", "mtf_sit_feast", "mtf_module_track" };
+			"mtf_sit_day", "mtf_sit_encounter_hostile", "mtf_sit_main_title", "mtf_sit_victorious", "mtf_sit_feast", "mtf_sit_ambient_music", "mtf_module_track" };
 		    DWORD[] dwMusicFlags = { 0x00000040, 0x00000080, 0x00000100, 0x00000200, 0x00000400, 0x00000800, 0x00001000, 0x00002000, 0x00004000, 0x00008000, 0x00010000,
-			0x00020000, 0x00040000, 0x00080000, 0x00100000, 0x00200000, 0x00400000, 0x00800000, 0x01000000, 0x10000000 };
+			0x00020000, 0x00040000, 0x00080000, 0x00100000, 0x00200000, 0x00400000, 0x00800000, 0x01000000, 0x02000000, 0x10000000 };
             DWORD dwCulture = dwFlag & 0x3F;
             
             if (dwCulture == 0x3F)
@@ -61,6 +61,7 @@ namespace Decomp.Core
                 dwFlag ^= dwMusicFlags[i];
             }
 
+            if (dwFlag != 0) sbFlag.Append($"{(sbFlag.Length != 0 ? "|" : "")}0x{dwFlag:X8}"); // keep unknown bits
             if (sbFlag.Length == 0) sbFlag.Append('0');
 
             return sbFlag.ToString();

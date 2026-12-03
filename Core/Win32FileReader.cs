@@ -8,101 +8,21 @@ namespace Decomp.Core
 {
     public class Win32FileReader
     {
-        [DllImport("Kernel32.dll", CallingConvention = CallingConvention.Winapi, CharSet = CharSet.Unicode, EntryPoint = "CreateFileW", SetLastError = true)]
-        private static extern IntPtr CreateFile(
-            string lpFileName,
-            uint dwDesiredAccess,
-            uint dwShareMode,
-            IntPtr lpSecurityAttributes,
-            uint dwCreationDisposition,
-            uint dwFlagsAndAttributes,
-            IntPtr hTemplateFile
-        );
-
-        [DllImport("Kernel32.dll", CallingConvention = CallingConvention.Winapi, SetLastError = true)]
-        [return: MarshalAs(UnmanagedType.Bool)]
-        private static extern bool CloseHandle(IntPtr hObject);
-
-        [DllImport("Kernel32.dll", CallingConvention = CallingConvention.Winapi, SetLastError = true)]
-        [return: MarshalAs(UnmanagedType.Bool)]
-        private static extern unsafe bool ReadFile(
-            IntPtr hFile,
-            void* lpBuffer,
-            uint nNumberOfBytesToRead,
-            uint* lpNumberOfBytesRead,
-            IntPtr lpOverlapped
-        );
-
-        [DllImport("Kernel32.dll", CallingConvention = CallingConvention.Winapi, SetLastError = true)]
-        private static extern unsafe uint GetFileSize(IntPtr hFile, uint* lpFileSizeHigh);
-        
-        [DllImport("Kernel32.dll")]
-        private static extern unsafe int MultiByteToWideChar(
-            uint uCodePage, 
-            uint dwFlags, 
-            byte* lpMultiByteStr, 
-            int cbMultiByte, 
-            char* lpWideCharStr, 
-            int cchWideChar
-        );
-
-        // ReSharper disable InconsistentNaming
-        private const uint GENERIC_READ = 0x80000000;
-        private const uint OPEN_EXISTING = 3;
-        private const uint CP_UTF8 = 65001;
-        private const int ERROR_FILE_NOT_FOUND = 2;
-        private const int ERROR_PATH_NOT_FOUND = 3;
-        private const int ERROR_ACCESS_DENIED = 5;
-        private static readonly IntPtr INVALID_HANDLE_VALUE = new IntPtr(-1);
-        // ReSharper restore InconsistentNaming
-
         private char[] _buffer;
         private int _bufferPos;
         private int _bufferLength;
 
-        private unsafe void ReadContentIntoBuffer(string fileName)
+        // Latin1 maps bytes 1:1, so mixed UTF-8/Windows-1252 text survives unchanged
+        private static string ReadBytes(string path)
         {
-            var pHandle = CreateFile(@"\\?\" + fileName, GENERIC_READ, 0, IntPtr.Zero, OPEN_EXISTING, 0, IntPtr.Zero);
+            var s = System.Text.Encoding.Latin1.GetString(File.ReadAllBytes(path));
+            return s.StartsWith("\u00EF\u00BB\u00BF", StringComparison.Ordinal) ? s.Substring(3) : s;
+        }
 
-            if (/*pHandle == IntPtr.Zero || */ pHandle == INVALID_HANDLE_VALUE)
-            {
-                var errorCode = Marshal.GetLastWin32Error();
-                switch (errorCode)
-                {
-                    case ERROR_FILE_NOT_FOUND: throw new FileNotFoundException($"File \"{fileName}\" not found", fileName);
-                    case ERROR_PATH_NOT_FOUND: throw new DirectoryNotFoundException($"Directory \"{Path.GetDirectoryName(fileName)}\" not found");
-                    case ERROR_ACCESS_DENIED: throw new UnauthorizedAccessException($"Can't open file: \"{fileName}\"");
-                    default: throw new Win32Exception(errorCode);
-                }
-            }
-            
-            var dwFileSize = GetFileSize(pHandle, null);
-
-            var utf8Buffer = new byte[dwFileSize + 1];
-            var gchBuffer = GCHandle.Alloc(utf8Buffer, GCHandleType.Pinned);
-            var pAddr = Marshal.UnsafeAddrOfPinnedArrayElement(utf8Buffer, 0);
-            var pBuffer = (byte*)pAddr.ToPointer();
-
-            uint dwBytesRead;
-            ReadFile(pHandle, pBuffer, dwFileSize, &dwBytesRead, IntPtr.Zero);
-            pBuffer[dwBytesRead + 1] = 0;
-
-            var pNewBuffer = pBuffer;
-            if (pBuffer[0] == 0xEF && pBuffer[1] == 0xBB && pBuffer[2] == 0xBF) //BOM
-            {
-                pNewBuffer += 3;
-                dwBytesRead -= 3;
-            }
-
-            _bufferLength = MultiByteToWideChar(CP_UTF8, 0, pNewBuffer, (int)dwBytesRead, null, 0);
-            _buffer = new char[_bufferLength];
-            fixed (char* pUnicodeBuffer = &_buffer[0])
-            {
-                MultiByteToWideChar(CP_UTF8, 0, pNewBuffer, (int)dwBytesRead, pUnicodeBuffer, _bufferLength);
-            }
-            CloseHandle(pHandle);
-            gchBuffer.Free();
-
+        private void ReadContentIntoBuffer(string fileName)
+        {
+            _buffer = ReadBytes(fileName.Replace('\\', '/')).ToCharArray();
+            _bufferLength = _buffer.Length;
             _bufferPos = 0;
         }
 

@@ -17,7 +17,7 @@ namespace Decomp.Core
             {
                 var str = fId.ReadLine();
                 if (str != null)
-                    aQuickStrings[i] = str.Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries)[1].Replace('_', ' ');
+                    aQuickStrings[i] = str.Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries)[1].Replace('_', ' ').Replace("\"", "\\\"");
             }
             fId.Close();
 

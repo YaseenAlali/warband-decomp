@@ -37,7 +37,7 @@ namespace Decomp.Core
 
             for (int i = 0; i < dwFlags.Length; i++)
             {
-                if ((dwFlag & dwFlags[i]) == 0) continue;
+                if ((dwFlag & dwFlags[i]) != dwFlags[i] || (dwFlags[i] == 0x100 || dwFlags[i] == 0x200) && (dwFlag & 0x300) == 0x300) continue;
                 sbFlag.Append(strFlags[i]);
                 sbFlag.Append('|');
             }

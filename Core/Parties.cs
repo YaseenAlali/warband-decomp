@@ -126,7 +126,7 @@ namespace Decomp.Core
                     var iTroop = fParties.GetInt();
                     var iNumTroops = fParties.GetInt(); fParties.GetInt();
                     var iFlag = fParties.GetInt();
-                    fSource.Write("(trp_{0}, {1}, {2}){3}", iTroop < Common.Troops.Count ? "trp_" + Common.Troops[iTroop] : iTroop.ToString(CultureInfo.GetCultureInfo("en-US")), iNumTroops, iFlag == 1 ? "pmf_is_prisoner" : "0", j == (iRecords - 1) ? "" : ",");
+                    fSource.Write("({0}, {1}, {2}){3}", iTroop < Common.Troops.Count ? "trp_" + Common.Troops[iTroop] : iTroop.ToString(CultureInfo.GetCultureInfo("en-US")), iNumTroops, iFlag == 1 ? "pmf_is_prisoner" : "0", j == (iRecords - 1) ? "" : ",");
                 }
                 fSource.Write("]");
                 var dAngle = fParties.GetDouble();

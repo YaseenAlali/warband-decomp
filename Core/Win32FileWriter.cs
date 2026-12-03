@@ -9,53 +9,6 @@ namespace Decomp.Core
 {
     public class Win32FileWriter
     {
-        [DllImport("Kernel32.dll", CallingConvention = CallingConvention.Winapi, CharSet = CharSet.Unicode, EntryPoint = "CreateFileW", SetLastError = true)]
-        private static extern IntPtr CreateFile(
-            string lpFileName,
-            uint dwDesiredAccess,
-            uint dwShareMode,
-            IntPtr lpSecurityAttributes,
-            uint dwCreationDisposition,
-            uint dwFlagsAndAttributes,
-            IntPtr hTemplateFile
-        );
-
-        [DllImport("Kernel32.dll", CallingConvention = CallingConvention.Winapi, SetLastError = true)]
-        [return: MarshalAs(UnmanagedType.Bool)]
-        private static extern bool CloseHandle(IntPtr hObject);
-
-        [DllImport("Kernel32.dll", CallingConvention = CallingConvention.Winapi, SetLastError = true)]
-        [return: MarshalAs(UnmanagedType.Bool)]
-        private static extern unsafe bool WriteFile(
-            IntPtr hFile,
-            void* lpBuffer,
-            uint nNumberOfBytesToWrite,
-            uint* lpNumberOfBytesWritten,
-            IntPtr lpOverlapped
-        );
-        
-        [DllImport("Kernel32.dll", CallingConvention = CallingConvention.Winapi, SetLastError = true)]
-        private static extern unsafe int WideCharToMultiByte(
-            uint uCodePage,
-            uint dwFlags,
-            [MarshalAs(UnmanagedType.LPWStr)]string lpWideCharStr,
-            int cchWideChar,
-            byte* lpMultiByteStr,
-            int cbMultiByte,
-            byte* lpDefaultChar,
-            int* lpUsedDefaultChar
-        );
-
-        // ReSharper disable InconsistentNaming
-        private const uint GENERIC_WRITE = 0x40000000;
-        private const uint CREATE_ALWAYS = 2;
-        private const uint CP_UTF8 = 65001;
-        private const int ERROR_FILE_NOT_FOUND = 2;
-        private const int ERROR_PATH_NOT_FOUND = 3;
-        private const int ERROR_ACCESS_DENIED = 5;
-        private static readonly IntPtr INVALID_HANDLE_VALUE = new IntPtr(-1);
-        // ReSharper restore InconsistentNaming
-
         private readonly StringBuilder _sb;
         private readonly string _fileName;
 
@@ -172,35 +125,7 @@ namespace Decomp.Core
         
         private void WriteContentIntoFile() => WriteAllText(_fileName, _sb.ToString());
 
-        public static unsafe void WriteAllText(string fileName, string data)
-        {
-            if (data == null) data = "";
-
-            var bufferSize = WideCharToMultiByte(CP_UTF8, 0, data, data.Length, null, 0, null, null);
-            var buffer = new byte[bufferSize];
-
-            fixed (byte* pUtf8Buffer = &buffer[0])
-            {
-                WideCharToMultiByte(CP_UTF8, 0, data, data.Length, pUtf8Buffer, bufferSize, null, null);
-
-                var pHandle = CreateFile(@"\\?\" + fileName, GENERIC_WRITE, 0, IntPtr.Zero, CREATE_ALWAYS, 0, IntPtr.Zero);
-
-                if (/*pHandle == IntPtr.Zero || */ pHandle == INVALID_HANDLE_VALUE)
-                {
-                    var errorCode = Marshal.GetLastWin32Error();
-                    switch (errorCode)
-                    {
-                        case ERROR_FILE_NOT_FOUND: throw new FileNotFoundException($"File \"{fileName}\" not found", fileName);
-                        case ERROR_PATH_NOT_FOUND: throw new DirectoryNotFoundException($"Directory \"{Path.GetDirectoryName(fileName)}\" not found");
-                        case ERROR_ACCESS_DENIED: throw new UnauthorizedAccessException($"Can't open file: \"{fileName}\"");
-                        default: throw new Win32Exception(errorCode);
-                    }
-                }
-
-                uint bytesWritten;
-                WriteFile(pHandle, pUtf8Buffer, (uint)bufferSize, &bytesWritten, IntPtr.Zero);
-                CloseHandle(pHandle);
-            }
-        }
+        public static void WriteAllText(string fileName, string data) =>
+            File.WriteAllText(fileName.Replace('\\', '/'), data ?? "", Encoding.Latin1);
     }
 }

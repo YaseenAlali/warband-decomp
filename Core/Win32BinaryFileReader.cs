@@ -1,77 +1,16 @@
 ﻿using System;
-using System.ComponentModel;
 using System.IO;
-using System.Runtime.InteropServices;
 
 namespace Decomp.Core
 {
     public class Win32BinaryFileReader
     {
-        [DllImport("Kernel32.dll", CallingConvention = CallingConvention.Winapi, CharSet = CharSet.Unicode, EntryPoint = "CreateFileW", SetLastError = true)]
-        private static extern IntPtr CreateFile(
-            string lpFileName,
-            uint dwDesiredAccess,
-            uint dwShareMode,
-            IntPtr lpSecurityAttributes,
-            uint dwCreationDisposition,
-            uint dwFlagsAndAttributes,
-            IntPtr hTemplateFile
-        );
-
-        [DllImport("Kernel32.dll", CallingConvention = CallingConvention.Winapi, SetLastError = true)]
-        [return: MarshalAs(UnmanagedType.Bool)]
-        private static extern bool CloseHandle(IntPtr hObject);
-
-        [DllImport("Kernel32.dll", CallingConvention = CallingConvention.Winapi, SetLastError = true)]
-        [return: MarshalAs(UnmanagedType.Bool)]
-        private static extern unsafe bool ReadFile(
-            IntPtr hFile,
-            void* lpBuffer,
-            uint nNumberOfBytesToRead,
-            uint* lpNumberOfBytesRead,
-            IntPtr lpOverlapped
-        );
-
-        [DllImport("Kernel32.dll", CallingConvention = CallingConvention.Winapi, SetLastError = true)]
-        private static extern unsafe uint GetFileSize(IntPtr hFile, uint* lpFileSizeHigh);
-
-        // ReSharper disable InconsistentNaming
-        private const uint GENERIC_READ = 0x80000000;
-        private const uint OPEN_EXISTING = 3;
-        private const int ERROR_FILE_NOT_FOUND = 2;
-        private const int ERROR_PATH_NOT_FOUND = 3;
-        private const int ERROR_ACCESS_DENIED = 5;
-        private static readonly IntPtr INVALID_HANDLE_VALUE = new IntPtr(-1);
-        // ReSharper restore InconsistentNaming
-
         private byte[] _buffer;
         public int Position { get; set; }
 
-        private unsafe void ReadContentIntoBuffer(string fileName)
+        private void ReadContentIntoBuffer(string fileName)
         {
-            var pHandle = CreateFile(@"\\?\" + fileName, GENERIC_READ, 0, IntPtr.Zero, OPEN_EXISTING, 0, IntPtr.Zero);
-
-            if (pHandle == INVALID_HANDLE_VALUE)
-            {
-                var errorCode = Marshal.GetLastWin32Error();
-                switch (errorCode)
-                {
-                    case ERROR_FILE_NOT_FOUND: throw new FileNotFoundException($"File \"{fileName}\" not found", fileName);
-                    case ERROR_PATH_NOT_FOUND: throw new DirectoryNotFoundException($"Directory \"{Path.GetDirectoryName(fileName)}\" not found");
-                    case ERROR_ACCESS_DENIED: throw new UnauthorizedAccessException($"Can't open file: \"{fileName}\"");
-                    default: throw new Win32Exception(errorCode);
-                }
-            }
-
-            var dwFileSize = GetFileSize(pHandle, null);
-            _buffer = new byte[dwFileSize];
-            fixed (byte* pBuffer = &_buffer[0])
-            {
-                uint dwBytesRead;
-                ReadFile(pHandle, pBuffer, dwFileSize, &dwBytesRead, IntPtr.Zero);
-            }
-            CloseHandle(pHandle);
-            
+            _buffer = File.ReadAllBytes(fileName.Replace('\\', '/'));
             Position = 0;
         }
 
@@ -80,16 +19,11 @@ namespace Decomp.Core
         public sbyte ReadSingedByte() => (sbyte)_buffer[Position++];
         public byte ReadByte() => _buffer[Position++];
 
-        public unsafe byte[] ReadBytes(int numBytes)
+        public byte[] ReadBytes(int numBytes)
         {
             var bytes = new byte[numBytes];
-            fixed (byte* pBuffer = &bytes[0])
-            {
-                Marshal.Copy(_buffer, Position, (IntPtr)pBuffer, numBytes);
-            }
-
+            Array.Copy(_buffer, Position, bytes, 0, numBytes);
             Position += numBytes;
-
             return bytes;
         }
 
@@ -151,19 +85,7 @@ namespace Decomp.Core
             return x;
         }
 
-        public unsafe string ReadAsciiString()
-        {
-            var length = ReadInt32();
-            if (length == 0) return "";
-
-            var bytes = ReadBytes(length);
-            string s;
-            fixed (byte* pBuffer = &bytes[0])
-            {
-                s = new string((sbyte*)pBuffer, 0, bytes.Length);
-            }
-            return s;
-        }
+        public string ReadAsciiString() => System.Text.Encoding.Latin1.GetString(ReadBytes(ReadInt32()));
 
         public void Close() //for compatibility with old code
         {

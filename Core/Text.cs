@@ -25,7 +25,7 @@ namespace Decomp.Core
             do
             {
                 i = Read();
-            }while (Char.IsWhiteSpace((char)i)); //pass spaces
+            }while ((i == ' ' || i >= 9 && i <= 13)); //pass spaces
 
             var c = (char)i;
             var sb = new StringBuilder();
@@ -37,12 +37,12 @@ namespace Decomp.Core
                 if (i == -1)
                     break;
                 c = (char)i;
-                if (char.IsWhiteSpace(c))
+                if ((c == ' ' || c >= 9 && c <= 13))
                     break;
                 Read();
             }while (true);
 
-            return sb.ToString();
+            return sb.Replace("\"", "\\\"").ToString();
         }
 
         public long GetInt64()
@@ -67,6 +67,6 @@ namespace Decomp.Core
             return x;
         }
 
-        public string GetString() => ReadLine();
+        public string GetString() => ReadLine()?.Replace("\"", "\\\"");
     }
 }
